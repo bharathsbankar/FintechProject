@@ -1,0 +1,329 @@
+{% extends 'fintech_app/base.html' %}
+
+{% block title %}Employee Dashboard{% endblock %}
+{% block active_emp_dash %}active{% endblock %}
+
+{% block content %}
+<div class="card-title">
+    <h2>Employee Operations Portal</h2>
+</div>
+
+<!-- Grid Layout: Registration Form & Loan Requests -->
+<div style="display: grid; grid-template-columns: 1fr; gap: 2rem; margin-bottom: 2rem;">
+    <!-- Collapsible customer registration card -->
+    <div class="card">
+        <div class="card-title" style="cursor: pointer;" onclick="toggleRegisterForm()">
+            <h3>Register New Customer (Manual KYC)</h3>
+            <span id="toggle-icon" style="font-size: 1.25rem;">&#9654;</span>
+        </div>
+        <div id="register-form-container" style="display: none; margin-top: 1.5rem;">
+            <form action="{% url 'register_customer' %}" method="post">
+                {% csrf_token %}
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label" for="cust-name">Full Name</label>
+                        <input type="text" name="name" id="cust-name" class="form-control" required placeholder="e.g. Rahul Sharma">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-phone">Phone Number (Login ID)</label>
+                        <input type="text" name="phone_number" id="cust-phone" class="form-control" required placeholder="e.g. 9876543210">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-password">Password for Customer</label>
+                        <input type="password" name="password" id="cust-password" class="form-control" required placeholder="••••••••">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-aadhar">Aadhar Card Number (12 Digits)</label>
+                        <input type="text" name="identity_card_tracking" id="cust-aadhar" class="form-control" required placeholder="e.g. 123456789012" pattern="\d{12}" title="Must be exactly 12 digits">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-living">Place of Living</label>
+                        <input type="text" name="place_of_living" id="cust-living" class="form-control" required placeholder="City / Village">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-job">Occupation</label>
+                        <input type="text" name="occupation" id="cust-job" class="form-control" required placeholder="e.g. Agriculture">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-dep-name">Dependent Name</label>
+                        <input type="text" name="dependent_name" id="cust-dep-name" class="form-control" required placeholder="Spouse / Parent Name">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-dep-phone">Dependent Phone Number</label>
+                        <input type="text" name="dependent_phone_number" id="cust-dep-phone" class="form-control" required placeholder="e.g. 9876543211">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cust-rate">Monthly Interest Rate (%)</label>
+                        <input type="number" name="monthly_interest_rate" id="cust-rate" class="form-control" step="0.01" min="0" value="2.00" required>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+                    <button type="submit" class="btn btn-primary">Complete KYC & Register</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Pending Loan Requests Section -->
+<div class="card">
+    <div class="card-title">
+        <h3>Pending Loan Workflow Bridge</h3>
+    </div>
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Req ID</th>
+                    <th>Customer Name</th>
+                    <th>Phone</th>
+                    <th>Requested Amount</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in loan_requests %}
+                    <tr>
+                        <td>#{{ req.request_id }}</td>
+                        <td style="font-weight: 600;">{{ req.customer.name }}</td>
+                        <td>{{ req.customer.phone_number }}</td>
+                        <td style="font-weight: 700;">₹{{ req.requested_amount }}</td>
+                        <td><span class="badge badge-warning">{{ req.status|title }}</span></td>
+                        <td>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <!-- Disbursal Modal or Form trigger -->
+                                <button type="button" class="btn btn-success btn-sm" onclick="openDisburseModal('{{ req.request_id }}', '{{ req.customer.name|escapejs }}', '{{ req.requested_amount }}')">
+                                    Approve & Disburse
+                                </button>
+                                <form action="{% url 'process_loan_request' req.request_id %}" method="post" style="display: inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="reject">
+                                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to reject this request?');">
+                                        Reject
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted);">No pending loan requests currently.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Customer Directory & Balances -->
+<div class="card">
+    <div class="search-filter-bar">
+        <h3>Customer Directory & Balances</h3>
+        <form action="{% url 'employee_dashboard' %}" method="get" class="search-box">
+            <input type="text" name="q" value="{{ query|default:'' }}" class="form-control" placeholder="Search by name or phone...">
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Cust ID</th>
+                    <th>Name / Details</th>
+                    <th>Aadhar Card</th>
+                    <th>Outstanding Principal</th>
+                    <th>Accumulated Interest</th>
+                    <th>Next Interest Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for customer in customers %}
+                    <tr>
+                        <td>#{{ customer.customer_id }}</td>
+                        <td>
+                            <div style="font-weight: 600;">{{ customer.name }}</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">
+                                ID/Phone: {{ customer.phone_number }}<br>
+                                Res: {{ customer.place_of_living }}
+                            </div>
+                        </td>
+                        <td>{{ customer.identity_card_tracking }}</td>
+                        <td style="font-weight: 700; color: {% if customer.outstanding_principal > 0 %}var(--danger){% else %}var(--text-muted){% endif %};">
+                            ₹{{ customer.outstanding_principal }}
+                        </td>
+                        <td style="font-weight: 700; color: {% if customer.accumulated_interest > 0 %}var(--warning){% else %}var(--text-muted){% endif %};">
+                            ₹{{ customer.accumulated_interest }}
+                        </td>
+                        <td>{{ customer.next_interest_date|default:"N/A" }}</td>
+                        <td>
+                            {% if customer.status == 'active' %}
+                                <span class="badge badge-success">Active</span>
+                            {% else %}
+                                <span class="badge badge-danger">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+                                {% if customer.status == 'active' %}
+                                    <button type="button" class="btn btn-success btn-sm" onclick="openRepaymentModal('{{ customer.customer_id }}', '{{ customer.name|escapejs }}', '{{ customer.accumulated_interest }}', '{{ customer.outstanding_principal }}')">
+                                        Collect Payment
+                                    </button>
+                                    <form action="{% url 'toggle_customer_status' customer.customer_id %}" method="post" style="margin: 0;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-danger btn-sm" style="width: 100%;" onclick="return confirm('Deactivate account Rahul Sharma? This preserves the financial trail but blocks new activity.');">
+                                            Deactivate (Soft Delete)
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <form action="{% url 'toggle_customer_status' customer.customer_id %}" method="post" style="margin: 0;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-primary btn-sm" style="width: 100%;">
+                                            Reactivate
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; color: var(--text-muted);">No customers match the criteria.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: Collect Repayment -->
+<div class="modal" id="repayment-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Record Customer Repayment</h3>
+            <button type="button" class="modal-close" onclick="closeRepaymentModal()">&times;</button>
+        </div>
+        <div style="margin-bottom: 1rem; font-size: 0.875rem; background: rgba(59,130,246,0.1); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(59,130,246,0.2);">
+            <strong>Customer:</strong> <span id="repay-cust-name"></span><br>
+            <strong>Due Interest:</strong> ₹<span id="repay-due-interest"></span> | 
+            <strong>Principal Balance:</strong> ₹<span id="repay-due-principal"></span>
+        </div>
+        <form id="repayment-form" action="" method="post">
+            {% csrf_token %}
+            <div class="form-group">
+                <label class="form-label" for="repay-amount">Payment Amount Received (₹)</label>
+                <input type="number" name="amount" id="repay-amount" class="form-control" step="0.01" min="0.01" required placeholder="0.00">
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">
+                    * U.S. Rule applies: Paid money goes to interest first, remainder reduces principal.
+                </span>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="repay-mode">Payment Mode</label>
+                <select name="payment_mode" id="repay-mode" class="form-control form-select" required>
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI / QR Scan</option>
+                    <option value="bank_transfer">Direct Bank Transfer</option>
+                </select>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+                <button type="button" class="btn" style="background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="closeRepaymentModal()">Cancel</button>
+                <button type="submit" class="btn btn-success">Post Repayment Ledger Entry</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Approve & Disburse Loan -->
+<div class="modal" id="disburse-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Approve & Disburse Loan</h3>
+            <button type="button" class="modal-close" onclick="closeDisburseModal()">&times;</button>
+        </div>
+        <div style="margin-bottom: 1rem; font-size: 0.875rem; background: rgba(245,158,11,0.1); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(245,158,11,0.2);">
+            <strong>Customer:</strong> <span id="disburse-cust-name"></span><br>
+            <strong>Approved Disbursal Amount:</strong> ₹<span id="disburse-amount"></span>
+        </div>
+        <form id="disburse-form" action="" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="approve">
+            <div class="form-group">
+                <label class="form-label" for="disburse-mode">Payment Disbursal Mode</label>
+                <select name="payment_mode" id="disburse-mode" class="form-control form-select" required>
+                    <option value="bank_transfer">Direct Bank Transfer</option>
+                    <option value="upi">UPI / IMPS</option>
+                    <option value="cash">Cash Handover</option>
+                </select>
+                <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">
+                    * Updates balances instantly and generates immutable ledger record.
+                </span>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+                <button type="button" class="btn" style="background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="closeDisburseModal()">Cancel</button>
+                <button type="submit" class="btn btn-success">Disburse & Create Ledger Entry</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Collapsible KYC Form
+    function toggleRegisterForm() {
+        const container = document.getElementById('register-form-container');
+        const icon = document.getElementById('toggle-icon');
+        if (container.style.display === 'none') {
+            container.style.display = 'block';
+            icon.innerHTML = '&#9660;';
+        } else {
+            container.style.display = 'none';
+            icon.innerHTML = '&#9654;';
+        }
+    }
+
+    // Modal elements
+    const repaymentModal = document.getElementById('repayment-modal');
+    const disburseModal = document.getElementById('disburse-modal');
+
+    // Open repayment modal
+    function openRepaymentModal(id, name, dueInterest, duePrincipal) {
+        document.getElementById('repay-cust-name').innerText = name;
+        document.getElementById('repay-due-interest').innerText = dueInterest;
+        document.getElementById('repay-due-principal').innerText = duePrincipal;
+        document.getElementById('repay-amount').value = '';
+        
+        // Dynamically point the form action
+        document.getElementById('repayment-form').action = `/employee/repayment/${id}/`;
+        repaymentModal.classList.add('show');
+    }
+    
+    function closeRepaymentModal() {
+        repaymentModal.classList.remove('show');
+    }
+
+    // Open disburse modal
+    function openDisburseModal(reqId, name, amount) {
+        document.getElementById('disburse-cust-name').innerText = name;
+        document.getElementById('disburse-amount').innerText = amount;
+        
+        document.getElementById('disburse-form').action = `/employee/loan-request/process/${reqId}/`;
+        disburseModal.classList.add('show');
+    }
+
+    function closeDisburseModal() {
+        disburseModal.classList.remove('show');
+    }
+
+    // Close on outside click
+    window.onclick = function(event) {
+        if (event.target === repaymentModal) {
+            closeRepaymentModal();
+        }
+        if (event.target === disburseModal) {
+            closeDisburseModal();
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends 'fintech_app/base.html' %}
+
+{% block title %}Customer Portal{% endblock %}
+{% block active_cust_dash %}active{% endblock %}
+
+{% block content %}
+<div class="card-title">
+    <h2>Welcome to Your Customer Dashboard, {{ request.customer.name }}</h2>
+</div>
+
+<!-- Account Health Metrics -->
+<div class="metrics-grid">
+    <div class="metric-card warning">
+        <div class="metric-label">Outstanding Principal</div>
+        <div class="metric-value">₹{{ request.customer.outstanding_principal }}</div>
+        <div class="metric-sub">Your active loan balance due</div>
+    </div>
+    <div class="metric-card danger">
+        <div class="metric-label">Accumulated Interest</div>
+        <div class="metric-value">₹{{ request.customer.accumulated_interest }}</div>
+        <div class="metric-sub">Interest due for current billing cycle</div>
+    </div>
+    <div class="metric-card success">
+        <div class="metric-label">Next Interest Billing Date</div>
+        <div class="metric-value">{{ request.customer.next_interest_date|default:"No Active Loan" }}</div>
+        <div class="metric-sub">Date when next monthly interest accrues</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Monthly Interest Rate</div>
+        <div class="metric-value">{{ request.customer.monthly_interest_rate }}%</div>
+        <div class="metric-sub">Interest rate charged monthly on principal</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 2rem;">
+    <!-- Loan Request Column -->
+    <div>
+        <div class="card">
+            <div class="card-title">
+                <h3>Request New Loan</h3>
+            </div>
+            <form action="{% url 'customer_loan_request' %}" method="post">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label class="form-label" for="req-amount">Desired Loan Amount (₹)</label>
+                    <input type="number" name="amount" id="req-amount" class="form-control" min="100.00" step="0.01" required placeholder="0.00">
+                    <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">
+                        * Submission will be reviewed by our credit operators.
+                    </span>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                    Submit Loan Request
+                </button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
+                <h3>Your Loan Request History</h3>
+            </div>
+            <div class="table-responsive">
+                <table class="custom-table" style="font-size: 0.8rem;">
+                    <thead>
+                        <tr>
+                            <th>Req ID</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in loan_requests %}
+                            <tr>
+                                <td>#{{ req.request_id }}</td>
+                                <td style="font-weight: 600;">₹{{ req.requested_amount }}</td>
+                                id=req-status-{{ req.request_id }}
+                                <td>
+                                    {% if req.status == 'approved' %}
+                                        <span class="badge badge-success">Approved</span>
+                                    {% elif req.status == 'rejected' %}
+                                        <span class="badge badge-danger">Rejected</span>
+                                    {% else %}
+                                        <span class="badge badge-warning">Pending</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="3" style="text-align: center; color: var(--text-muted);">No loan requests found.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Change & Transaction History Column -->
+    <div style="display: flex; flex-direction: column; gap: 2rem;">
+        <div class="card">
+            <div class="card-title">
+                <h3>Update Secure Password</h3>
+            </div>
+            <form action="{% url 'customer_change_password' %}" method="post">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label class="form-label" for="old-pass">Current Password</label>
+                    <input type="password" name="current_password" id="old-pass" class="form-control" required placeholder="••••••••">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="new-pass">New Password</label>
+                    <input type="password" name="new_password" id="new-pass" class="form-control" required placeholder="••••••••">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="conf-pass">Confirm New Password</label>
+                    <input type="password" name="confirm_password" id="conf-pass" class="form-control" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 1rem;">
+                    Update Login Credentials
+                </button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
+                <h3>Personal Transaction Log Timeline</h3>
+            </div>
+            <div class="timeline">
+                {% for tx in transactions %}
+                    <div class="timeline-item {% if tx.transaction_type == 'loan_disbursal' %}disbursal{% else %}repayment{% endif %}">
+                        <div class="timeline-time">{{ tx.created_at|date:"d M Y, H:i" }}</div>
+                        <div class="timeline-title">
+                            {% if tx.transaction_type == 'loan_disbursal' %}
+                                Loan Disbursal of <span style="color: var(--danger);">₹{{ tx.amount }}</span>
+                            {% else %}
+                                Repayment posted of <span style="color: var(--success);">₹{{ tx.amount }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="timeline-desc">
+                            Processed via {{ tx.payment_mode|upper }} | Ref ID: #TX{{ tx.transaction_id }}
+                        </div>
+                    </div>
+                {% empty %}
+                    <div style="color: var(--text-muted); padding: 1rem 0;">
+                        No transaction activity recorded for this account.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

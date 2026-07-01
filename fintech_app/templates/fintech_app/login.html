@@ -1,0 +1,117 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unified Login - FinSecure NBFO</title>
+    <link rel="stylesheet" href="{% static 'fintech_app/css/style.css' %}">
+</head>
+<body class="login-wrapper">
+
+    <!-- Alerts Container -->
+    <div class="messages-container" id="toast-container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}" role="alert" id="alert-{{ forloop.counter }}">
+                    <span>{{ message }}</span>
+                    <button type="button" class="alert-close" onclick="dismissAlert('alert-{{ forloop.counter }}')">&times;</button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="login-card">
+        <div class="login-header">
+            <div class="login-logo">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle; margin-right: 0.5rem;">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="#3b82f6"/>
+                    <path d="M2 17L12 22L22 17" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M2 12L12 17L22 12" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>FinSecure</span> NBFO
+            </div>
+            <p>Digital Transaction & Ledger Management</p>
+        </div>
+
+        <!-- Login Tabs -->
+        <div class="login-tabs">
+            <button type="button" class="login-tab-btn active" id="tab-operator" onclick="switchTab('operator')">System Operator</button>
+            <button type="button" class="login-tab-btn" id="tab-customer" onclick="switchTab('customer')">Customer Portal</button>
+        </div>
+
+        <!-- Operator Login Pane -->
+        <div class="login-pane active" id="pane-operator">
+            <form action="{% url 'login' %}" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="login_type" value="operator">
+                <div class="form-group">
+                    <label class="form-label" for="operator-email">Operator Email Address</label>
+                    <input type="email" name="email" id="operator-email" class="form-control" placeholder="name@company.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="operator-password">Password</label>
+                    <input type="password" name="password" id="operator-password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                    Sign In as Operator
+                </button>
+            </form>
+        </div>
+
+        <!-- Customer Login Pane -->
+        <div class="login-pane" id="pane-customer">
+            <form action="{% url 'login' %}" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="login_type" value="customer">
+                <div class="form-group">
+                    <label class="form-label" for="customer-phone">Registered Phone Number</label>
+                    <input type="text" name="phone_number" id="customer-phone" class="form-control" placeholder="e.g. 9876543210" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="customer-password">Secure Password</label>
+                    <input type="password" name="password" id="customer-password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 1rem;">
+                    Sign In to Customer Portal
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(type) {
+            // Deactivate all tabs and panes
+            document.querySelectorAll('.login-tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.login-pane').forEach(pane => pane.classList.remove('active'));
+
+            // Activate target
+            if (type === 'operator') {
+                document.getElementById('tab-operator').classList.add('active');
+                document.getElementById('pane-operator').classList.add('active');
+            } else {
+                document.getElementById('tab-customer').classList.add('active');
+                document.getElementById('pane-customer').classList.add('active');
+            }
+        }
+
+        function dismissAlert(alertId) {
+            const el = document.getElementById(alertId);
+            if (el) {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 250);
+            }
+        }
+
+        // Auto dismiss alerts
+        document.addEventListener('DOMContentLoaded', () => {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach((alert) => {
+                setTimeout(() => {
+                    dismissAlert(alert.id);
+                }, 5000);
+            });
+        });
+    </script>
+</body>
+</html>
